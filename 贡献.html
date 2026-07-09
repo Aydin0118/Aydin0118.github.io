@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>贡献日历</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    background: #ffffff;
+    color: #24292f;
+    padding: 40px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+  }
+
+  .container {
+    max-width: 900px;
+    width: 100%;
+  }
+
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+
+  .title {
+    font-size: 20px;
+    font-weight: 600;
+  }
+
+  .view-switch {
+    display: flex;
+    gap: 4px;
+    background: #f6f8fa;
+    padding: 4px;
+    border-radius: 6px;
+    border: 1px solid #d0d7de;
+  }
+
+  .view-btn {
+    padding: 6px 14px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    border-radius: 4px;
+    font-size: 13px;
+    color: #57606a;
+    transition: all 0.2s;
+  }
+
+  .view-btn.active {
+    background: #ffffff;
+    color: #24292f;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+  }
+
+  .date-nav {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .nav-btn {
+    width: 28px;
+    height: 28px;
+    border: 1px solid #d0d7de;
+    background: #f6f8fa;
+    border-radius: 6px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+  }
+
+  .nav-btn:hover { background: #eaeef2; }
+
+  .current-label {
+    font-size: 14px;
+    font-weight: 500;
+    min-width: 120px;
+    text-align: center;
+  }
+
+  .calendar-wrapper {
+    overflow-x: auto;
+    padding-bottom: 8px;
+  }
+
+  /* 年视图 */
+  .calendar-container {
+    position: relative;
+    padding-left: 30px;
+  }
+
+  .year-calendar {
+    display: grid;
+    grid-template-rows: repeat(7, 12px);
+    grid-auto-flow: column;
+    grid-auto-columns: 12px;
+    gap: 3px;
+    padding: 10px 0;
+  }
+
+  .day-cell {
+    width: 12px;
+    height: 12px;
+    border-radius: 2px;
+    background: #ebedf0;
+    border: 1px solid rgba(27,31,35,0.06);
+  }
+
+  .day-cell.active { 
+    background: #2da44e; 
+    border-color: rgba(27,31,35,0.06); 
+  }
+
+  .day-cell.empty { visibility: hidden; }
+
+  .weekday-labels {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-around;
+    font-size: 10px;
+    color: #57606a;
+    width: 26px;
+    height: 102px;
+    position: absolute;
+    left: 0;
+    top: 10px;
+  }
+
+  .month-labels {
+    display: flex;
+    font-size: 11px;
+    color: #57606a;
+    margin-left: 0;
+    margin-bottom: 4px;
+    padding-left: 0;
+  }
+
+  .month-label {
+    flex: 1;
+    text-align: left;
+  }
+
+  /* 月视图 */
+  .month-calendar {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 6px;
+  }
+
+  .month-day {
+    aspect-ratio: 1;
+    border-radius: 6px;
+    background: #f6f8fa;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    color: #57606a;
+    border: 1px solid #d0d7de;
+  }
+
+  .month-day.active {
+    background: #2da44e;
+    color: white;
+    border-color: #2da44e;
+    font-weight: 500;
+  }
+
+  .month-day.other-month {
+    opacity: 0.3;
+  }
+
+  .weekday-header {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 6px;
+    margin-bottom: 8px;
+    text-align: center;
+    font-size: 12px;
+    color: #57606a;
+    font-weight: 500;
+  }
+
+  /* 日视图 */
+  .day-view {
+    text-align: center;
+    padding: 60px 20px;
+    background: #f6f8fa;
+    border-radius: 12px;
+    border: 1px solid #d0d7de;
+  }
+
+  .day-view .date-text {
+    font-size: 28px;
+    font-weight: 600;
+    margin-bottom: 12px;
+  }
+
+  .day-view .status {
+    font-size: 16px;
+    padding: 8px 20px;
+    border-radius: 20px;
+    display: inline-block;
+  }
+
+  .status.has-contrib {
+    background: #dafbe1;
+    color: #1a7f37;
+  }
+
+  .status.no-contrib {
+    background: #eaeef2;
+    color: #57606a;
+  }
+
+  .legend {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: #57606a;
+    justify-content: flex-end;
+    margin-top: 12px;
+  }
+
+  .legend .day-cell {
+    width: 10px;
+    height: 10px;
+  }
+
+  .loading {
+    text-align: center;
+    padding: 40px;
+    color: #57606a;
+  }
+
+  .error {
+    text-align: center;
+    padding: 30px;
+    color: #cf222e;
+    background: #ffebe9;
+    border-radius: 8px;
+    border: 1px solid #ffcecb;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  .error small {
+    display: block;
+    margin-top: 8px;
+    color: #8c959f;
+    font-size: 12px;
+  }
+
+  .footer {
+    margin-top: 30px;
+    text-align: center;
+    font-size: 12px;
+    color: #8c959f;
+  }
+
+  .footer a {
+    color: #0969da;
+    text-decoration: none;
+  }
+
+  .debug-info {
+    margin-top: 16px;
+    padding: 12px;
+    background: #f6f8fa;
+    border-radius: 6px;
+    font-size: 12px;
+    color: #57606a;
+    border: 1px solid #d0d7de;
+  }
+</style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="title">贡献记录</div>
+      <div class="view-switch">
+        <button class="view-btn active" data-view="year">年</button>
+        <button class="view-btn" data-view="month">月</button>
+        <button class="view-btn" data-view="day">日</button>
+      </div>
+    </div>
+
+    <div class="date-nav">
+      <button class="nav-btn" id="prevBtn">‹</button>
+      <div class="current-label" id="currentLabel"></div>
+      <button class="nav-btn" id="nextBtn">›</button>
+      <button class="nav-btn" id="todayBtn" title="回到今天">⌂</button>
+    </div>
+
+    <div id="calendarArea">
+      <div class="loading">加载中...</div>
+    </div>
+
+    <div class="legend">
+      <span>无</span>
+      <div class="day-cell"></div>
+      <div class="day-cell active"></div>
+      <span>有记录</span>
+    </div>
+
+    <div class="footer">
+      数据来源：<a href="https://github.com/Aydin0118/miss/blob/main/README.md" target="_blank">Aydin0118/miss</a>
+    </div>
+  </div>
+
+<script>
+  // 使用 jsDelivr CDN（支持 CORS），备用 raw 链接
+  const CDN_URL = 'https://cdn.jsdelivr.net/gh/Aydin0118/miss@main/README.md';
+  const RAW_URL = 'https://raw.githubusercontent.com/Aydin0118/miss/main/README.md';
+
+  let contributeDates = new Set();
+  let currentView = 'year';
+  let currentDate = new Date();
+
+  // 标准化日期key：保证存储和读取格式完全一致
+  function dateKey(year, month, day) {
+    return `${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+  }
+
+  // 从文本解析所有日期
+  function parseDates(text) {
+    const set = new Set();
+    // 匹配 YYYY.M.D 或 YYYY-MM-DD，兼容单双位月份/日期
+    const regex = /(\d{4})[.\-\/](\d{1,2})[.\-\/](\d{1,2})/g;
+    let match;
+    while ((match = regex.exec(text)) !== null) {
+      const year = parseInt(match[1]);
+      const month = parseInt(match[2]) - 1; // 转成 0-11
+      const day = parseInt(match[3]);
+      set.add(dateKey(year, month, day));
+    }
+    return set;
+  }
+
+  async function fetchDates() {
+    const area = document.getElementById('calendarArea');
+    
+    // 依次尝试 CDN 和 raw
+    for (const url of [CDN_URL, RAW_URL]) {
+      try {
+        const res = await fetch(url, { cache: 'no-store' });
+        if (!res.ok) continue;
+        const text = await res.text();
+        contributeDates = parseDates(text);
+        
+        console.log('已解析到日期:', [...contributeDates]);
+        
+        render();
+        return;
+      } catch (e) {
+        console.warn('数据源失败:', url, e.message);
+      }
+    }
+
+    // 全部失败
+    area.innerHTML = `
+      <div class="error">
+        无法加载日期数据
+        <small>
+          原因：浏览器跨域限制（CORS）<br>
+          解决方案：部署到 GitHub Pages / Vercel 等静态托管，或使用本地服务器打开
+        </small>
+      </div>
+      <div class="debug-info">
+        <strong>调试提示：</strong>按 F12 打开控制台查看具体错误<br>
+        本地测试请使用 VS Code 的 Live Server 插件，不要直接双击打开 HTML
+      </div>
+    `;
+  }
+
+  function hasContribution(year, month, day) {
+    return contributeDates.has(dateKey(year, month, day));
+  }
+
+  // 渲染年视图（标准GitHub风格）
+  function renderYearView() {
+    const year = currentDate.getFullYear();
+    document.getElementById('currentLabel').textContent = `${year} 年`;
+
+    const firstDayOfYear = new Date(year, 0, 1);
+    const lastDayOfYear = new Date(year, 11, 31);
+    
+    // 计算第一周的起始日期（周日为一周起点）
+    const startWeekday = firstDayOfYear.getDay();
+    const startDate = new Date(year, 0, 1 - startWeekday);
+    
+    // 计算总周数
+    const totalDays = Math.ceil((lastDayOfYear - startDate) / 86400000) + 1;
+    const totalWeeks = Math.ceil(totalDays / 7);
+
+    let html = '<div class="calendar-container">';
+    
+    // 星期标签
+    html += '<div class="weekday-labels">';
+    ['日', '', '一', '', '三', '', '五'].forEach(d => {
+      html += `<span>${d}</span>`;
+    });
+    html += '</div>';
+
+    // 月份标签
+    html += '<div class="month-labels">';
+    const months = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+    months.forEach(m => {
+      html += `<div class="month-label">${m}</div>`;
+    });
+    html += '</div>';
+
+    html += '<div class="year-calendar">';
+    
+    const cursor = new Date(startDate);
+    
+    for (let i = 0; i < totalDays; i++) {
+      const y = cursor.getFullYear();
+      const m = cursor.getMonth();
+      const d = cursor.getDate();
+      const isCurrentYear = y === year;
+      const active = hasContribution(y, m, d);
+      
+      let classes = 'day-cell';
+      if (!isCurrentYear) classes += ' empty';
+      else if (active) classes += ' active';
+      
+      const dateStr = `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+      const title = isCurrentYear ? `${dateStr}${active ? ' ✓ 有记录' : ''}` : '';
+      
+      html += `<div class="${classes}" title="${title}"></div>`;
+      cursor.setDate(cursor.getDate() + 1);
+    }
+    
+    html += '</div></div>';
+    document.getElementById('calendarArea').innerHTML = html;
+  }
+
+  // 渲染月视图
+  function renderMonthView() {
+    const year = currentDate.getFullYear();
+    const month = currentDate.getMonth();
+    document.getElementById('currentLabel').textContent = `${year} 年 ${month + 1} 月`;
+
+    const firstDay = new Date(year, month, 1);
+    const lastDay = new Date(year, month + 1, 0);
+    const startWeekday = firstDay.getDay();
+    const daysInMonth = lastDay.getDate();
+
+    const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
+    let html = '<div class="weekday-header">';
+    weekdays.forEach(w => html += `<div>${w}</div>`);
+    html += '</div><div class="month-calendar">';
+
+    // 上月占位
+    const prevMonthLast = new Date(year, month, 0).getDate();
+    for (let i = startWeekday - 1; i >= 0; i--) {
+      html += `<div class="month-day other-month">${prevMonthLast - i}</div>`;
+    }
+
+    // 当月日期
+    for (let day = 1; day <= daysInMonth; day++) {
+      const active = hasContribution(year, month, day);
+      const classes = 'month-day' + (active ? ' active' : '');
+      html += `<div class="${classes}">${day}</div>`;
+    }
+
+    // 下月补齐
+    const totalCells = startWeekday + daysInMonth;
+    const remain = (7 - (totalCells % 7)) % 7;
+    for (let i = 1; i <= remain; i++) {
+      html += `<div class="month-day other-month">${i}</div>`;
+    }
+
+    html += '</div>';
+    document.getElementById('calendarArea').innerHTML = html;
+  }
+
+  // 渲染日视图
+  function renderDayView() {
+    const year = currentDate.getFullYear();
+    const month = currentDate.getMonth();
+    const day = currentDate.getDate();
+    document.getElementById('currentLabel').textContent = 
+      `${year} 年 ${month + 1} 月 ${day} 日`;
+
+    const active = hasContribution(year, month, day);
+    const statusHtml = active 
+      ? '<span class="status has-contrib">✓ 当日有贡献记录</span>'
+      : '<span class="status no-contrib">当日无贡献记录</span>';
+
+    document.getElementById('calendarArea').innerHTML = `
+      <div class="day-view">
+        <div class="date-text">${year}-${String(month+1).padStart(2,'0')}-${String(day).padStart(2,'0')}</div>
+        ${statusHtml}
+      </div>
+    `;
+  }
+
+  function render() {
+    switch (currentView) {
+      case 'year': renderYearView(); break;
+      case 'month': renderMonthView(); break;
+      case 'day': renderDayView(); break;
+    }
+  }
+
+  // 视图切换
+  document.querySelectorAll('.view-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.view-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentView = btn.dataset.view;
+      render();
+    });
+  });
+
+  // 日期导航
+  document.getElementById('prevBtn').addEventListener('click', () => {
+    switch (currentView) {
+      case 'year': currentDate.setFullYear(currentDate.getFullYear() - 1); break;
+      case 'month': currentDate.setMonth(currentDate.getMonth() - 1); break;
+      case 'day': currentDate.setDate(currentDate.getDate() - 1); break;
+    }
+    render();
+  });
+
+  document.getElementById('nextBtn').addEventListener('click', () => {
+    switch (currentView) {
+      case 'year': currentDate.setFullYear(currentDate.getFullYear() + 1); break;
+      case 'month': currentDate.setMonth(currentDate.getMonth() + 1); break;
+      case 'day': currentDate.setDate(currentDate.getDate() + 1); break;
+    }
+    render();
+  });
+
+  document.getElementById('todayBtn').addEventListener('click', () => {
+    currentDate = new Date();
+    render();
+  });
+
+  // 初始化
+  fetchDates();
+</script>
+</body>
+</html>
