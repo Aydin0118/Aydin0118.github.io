@@ -91,11 +91,6 @@
     text-align: center;
   }
 
-  .calendar-wrapper {
-    overflow-x: auto;
-    padding-bottom: 8px;
-  }
-
   /* 年视图 */
   .calendar-container {
     position: relative;
@@ -143,9 +138,7 @@
     display: flex;
     font-size: 11px;
     color: #57606a;
-    margin-left: 0;
     margin-bottom: 4px;
-    padding-left: 0;
   }
 
   .month-label {
@@ -258,13 +251,6 @@
     line-height: 1.6;
   }
 
-  .error small {
-    display: block;
-    margin-top: 8px;
-    color: #8c959f;
-    font-size: 12px;
-  }
-
   .footer {
     margin-top: 30px;
     text-align: center;
@@ -275,16 +261,6 @@
   .footer a {
     color: #0969da;
     text-decoration: none;
-  }
-
-  .debug-info {
-    margin-top: 16px;
-    padding: 12px;
-    background: #f6f8fa;
-    border-radius: 6px;
-    font-size: 12px;
-    color: #57606a;
-    border: 1px solid #d0d7de;
   }
 </style>
 </head>
@@ -323,28 +299,26 @@
   </div>
 
 <script>
-  // 使用 jsDelivr CDN（支持 CORS），备用 raw 链接
-  const CDN_URL = 'https://cdn.jsdelivr.net/gh/Aydin0118/miss@main/README.md';
-  const RAW_URL = 'https://raw.githubusercontent.com/Aydin0118/miss/main/README.md';
+  // 同源相对路径，零跨域问题
+  const README_PATH = './README.md';
 
   let contributeDates = new Set();
   let currentView = 'year';
   let currentDate = new Date();
 
-  // 标准化日期key：保证存储和读取格式完全一致
+  // 标准化日期key，避免格式不一致导致匹配失败
   function dateKey(year, month, day) {
     return `${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
   }
 
-  // 从文本解析所有日期
+  // 从文本中解析所有日期
   function parseDates(text) {
     const set = new Set();
-    // 匹配 YYYY.M.D 或 YYYY-MM-DD，兼容单双位月份/日期
     const regex = /(\d{4})[.\-\/](\d{1,2})[.\-\/](\d{1,2})/g;
     let match;
     while ((match = regex.exec(text)) !== null) {
       const year = parseInt(match[1]);
-      const month = parseInt(match[2]) - 1; // 转成 0-11
+      const month = parseInt(match[2]) - 1;
       const day = parseInt(match[3]);
       set.add(dateKey(year, month, day));
     }
@@ -353,45 +327,26 @@
 
   async function fetchDates() {
     const area = document.getElementById('calendarArea');
-    
-    // 依次尝试 CDN 和 raw
-    for (const url of [CDN_URL, RAW_URL]) {
-      try {
-        const res = await fetch(url, { cache: 'no-store' });
-        if (!res.ok) continue;
-        const text = await res.text();
-        contributeDates = parseDates(text);
-        
-        console.log('已解析到日期:', [...contributeDates]);
-        
-        render();
-        return;
-      } catch (e) {
-        console.warn('数据源失败:', url, e.message);
-      }
+    try {
+      const res = await fetch(README_PATH, { cache: 'no-store' });
+      if (!res.ok) throw new Error('文件读取失败');
+      const text = await res.text();
+      contributeDates = parseDates(text);
+      render();
+    } catch (err) {
+      area.innerHTML = `
+        <div class="error">
+          数据加载失败：${err.message}
+        </div>
+      `;
     }
-
-    // 全部失败
-    area.innerHTML = `
-      <div class="error">
-        无法加载日期数据
-        <small>
-          原因：浏览器跨域限制（CORS）<br>
-          解决方案：部署到 GitHub Pages / Vercel 等静态托管，或使用本地服务器打开
-        </small>
-      </div>
-      <div class="debug-info">
-        <strong>调试提示：</strong>按 F12 打开控制台查看具体错误<br>
-        本地测试请使用 VS Code 的 Live Server 插件，不要直接双击打开 HTML
-      </div>
-    `;
   }
 
   function hasContribution(year, month, day) {
     return contributeDates.has(dateKey(year, month, day));
   }
 
-  // 渲染年视图（标准GitHub风格）
+  // 渲染年视图
   function renderYearView() {
     const year = currentDate.getFullYear();
     document.getElementById('currentLabel').textContent = `${year} 年`;
@@ -399,27 +354,21 @@
     const firstDayOfYear = new Date(year, 0, 1);
     const lastDayOfYear = new Date(year, 11, 31);
     
-    // 计算第一周的起始日期（周日为一周起点）
     const startWeekday = firstDayOfYear.getDay();
     const startDate = new Date(year, 0, 1 - startWeekday);
     
-    // 计算总周数
     const totalDays = Math.ceil((lastDayOfYear - startDate) / 86400000) + 1;
-    const totalWeeks = Math.ceil(totalDays / 7);
 
     let html = '<div class="calendar-container">';
     
-    // 星期标签
     html += '<div class="weekday-labels">';
     ['日', '', '一', '', '三', '', '五'].forEach(d => {
       html += `<span>${d}</span>`;
     });
     html += '</div>';
 
-    // 月份标签
     html += '<div class="month-labels">';
-    const months = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
-    months.forEach(m => {
+    ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'].forEach(m => {
       html += `<div class="month-label">${m}</div>`;
     });
     html += '</div>';
@@ -466,20 +415,17 @@
     weekdays.forEach(w => html += `<div>${w}</div>`);
     html += '</div><div class="month-calendar">';
 
-    // 上月占位
     const prevMonthLast = new Date(year, month, 0).getDate();
     for (let i = startWeekday - 1; i >= 0; i--) {
       html += `<div class="month-day other-month">${prevMonthLast - i}</div>`;
     }
 
-    // 当月日期
     for (let day = 1; day <= daysInMonth; day++) {
       const active = hasContribution(year, month, day);
       const classes = 'month-day' + (active ? ' active' : '');
       html += `<div class="${classes}">${day}</div>`;
     }
 
-    // 下月补齐
     const totalCells = startWeekday + daysInMonth;
     const remain = (7 - (totalCells % 7)) % 7;
     for (let i = 1; i <= remain; i++) {
@@ -519,7 +465,7 @@
     }
   }
 
-  // 视图切换
+  // 视图切换事件
   document.querySelectorAll('.view-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.view-btn').forEach(b => b.classList.remove('active'));
@@ -553,7 +499,7 @@
     render();
   });
 
-  // 初始化
+  // 初始化加载
   fetchDates();
 </script>
 </body>
